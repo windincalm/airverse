@@ -1,0 +1,23 @@
+node_modules/
+dist/
+out/
+build/Release/
+
+# 本地数据，绝不入库
+notes.json
+notes.json.bak
+notes.json.bad-*
+media/
+window.json
+
+# 构建与调试残留
+app.asar
+app.asar.*.bak
+*.log
+DevToolsActivePort
+.package-lock.json
+
+# 系统文件
+Thumbs.db
+desktop.ini
+.DS_Store
