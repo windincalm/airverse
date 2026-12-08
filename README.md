@@ -6,7 +6,7 @@
 
 Windows 10 / 11 · Electron 45 · 零运行时依赖 · MIT
 
-下载见 [Releases](https://github.com/windincalm/airverse/releases)：`airverse-1.0.1-portable.exe` 单文件免安装，双击就能用。
+下载见 [Releases](https://github.com/windincalm/airverse/releases)，三种任选：安装包 `airverse-1.0.2-setup.exe`、单文件免安装 `airverse-1.0.2-portable.exe`、解压即用的 `airverse-1.0.2-win-x64.zip`。
 
 <p align="center">
   <img src="docs/screenshot-light.png" width="49%" alt="浅色主题">
@@ -64,6 +64,7 @@ npm start
 
 ```bash
 npm run dist           # electron-builder --dir，输出未打包目录
+npm run dist:nsis      # NSIS 安装包（可选安装目录，卸载不删笔记）
 npm run dist:portable  # 单文件免安装 exe
 ```
 
@@ -71,7 +72,31 @@ npm run dist:portable  # 单文件免安装 exe
 
 产物没有代码签名，Windows SmartScreen 会拦一次，点"更多信息 → 仍要运行"。
 
-没配 NSIS 安装包：electron-builder 26 生成安装包前要先跑一个"吐卸载器"的中间包，这一步在部分 Windows 环境上会失败（退出码 2，卸载器写不出来）。想要安装包就自定义 `nsis` 脚本绕开这段。
+### Electron 版本
+
+`devDependencies.electron` 锁在 `45.3.4`，和最初那份安装包用的是同一个运行时。锁死而不是写 `^45.3.4`，是为了同一份源码每次打出来的二进制一致。
+
+升到 45.6.1 也验过：打包、启动、笔记读写、媒体存取、Range 播放、导出全部正常（见下）。所以这个锁定是"求稳"，不是"新版跑不了"。
+
+一次改动的完整验证口径（在真机装完跑，不是"页面能开就算过"）：
+
+- 页面以 `app://local/index.html` 加载，窗口标题 `airverse`
+- preload 桥 6 个方法齐全：`get` / `set` / `path` / `saveMedia` / `importMedia` / `exportFolder`
+- `set()` 写入后 `get()` 读回内容一致，`notes.json` 落盘
+- 媒体写入 `media/`，`app://local/media/<file>` 可读，MIME 正确，`Range: bytes=0-9` 返回 `206`
+- 导出 Markdown 到指定目录、主题切换
+
+这套检查写成了脚本，跟着仓库走：
+
+```bash
+# 1. 带着调试端口启动（用临时 userData，别指向正在用的数据目录）
+airverse.exe --remote-debugging-port=9333 --user-data-dir=D:\temp\av-data
+
+# 2. 另开一个终端
+node scripts/smoke-cdp.js 9333 D:\temp\av-data
+```
+
+14 项全 PASS 才算过。1.0.2 的安装包、便携版、zip 三种产物都各跑过一遍。
 
 ## 目录结构
 
@@ -81,6 +106,7 @@ preload.js     contextBridge，只向渲染进程暴露 6 个方法
 index.html     全部界面与逻辑，CSS/JS 内联，无框架、无构建步骤
 icon.ico       应用图标（Windows）
 icon.png       应用图标（预览用）
+scripts/       冒烟测试（CDP，见「Electron 版本」一节）
 docs/          README 截图
 ```
 
@@ -92,7 +118,8 @@ docs/          README 截图
 - 媒体文件不去重，同一张图粘两次就是两份
 - 删除笔记不会回收 `media/` 里的孤儿文件
 - `notes.json` 没有版本号字段，将来改结构需要另外写迁移
-- 打包产物没有签名，也没有安装程序，只有免安装版
+- 打包产物没有签名，第一次运行 Windows 会拦一次
+- 卸载会删程序目录，不会删 `%APPDATA%\airverse` 里的笔记
 
 ## 许可证
 
