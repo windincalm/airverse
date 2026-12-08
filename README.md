@@ -6,6 +6,8 @@
 
 Windows 10 / 11 · Electron 45 · 零运行时依赖 · MIT
 
+下载见 [Releases](https://github.com/windincalm/airverse/releases)：`airverse-1.0.1-portable.exe` 单文件免安装，双击就能用。
+
 <p align="center">
   <img src="docs/screenshot-light.png" width="49%" alt="浅色主题">
   <img src="docs/screenshot-dark.png" width="49%" alt="深色主题">
@@ -61,13 +63,15 @@ npm start
 ## 打包
 
 ```bash
-npm run dist       # electron-builder --dir，输出未打包目录
-npm run dist:nsis  # 生成 NSIS 安装包
+npm run dist           # electron-builder --dir，输出未打包目录
+npm run dist:portable  # 单文件免安装 exe
 ```
 
 `build.files` 是白名单，只打运行时需要的 6 个文件。`docs/` 和截图不会进包。
 
 产物没有代码签名，Windows SmartScreen 会拦一次，点"更多信息 → 仍要运行"。
+
+没配 NSIS 安装包：electron-builder 26 生成安装包前要先跑一个"吐卸载器"的中间包，这一步在部分 Windows 环境上会失败（退出码 2，卸载器写不出来）。想要安装包就自定义 `nsis` 脚本绕开这段。
 
 ## 目录结构
 
@@ -88,7 +92,7 @@ docs/          README 截图
 - 媒体文件不去重，同一张图粘两次就是两份
 - 删除笔记不会回收 `media/` 里的孤儿文件
 - `notes.json` 没有版本号字段，将来改结构需要另外写迁移
-- 打包产物没有签名
+- 打包产物没有签名，也没有安装程序，只有免安装版
 
 ## 许可证
 

@@ -379,8 +379,8 @@
       <button class="btn ghost" id="impBtn" style="text-align:left">⬆️ 导入备份（JSON / Markdown）</button>
       <input type="file" id="impFile" accept=".json,.md,.txt" multiple hidden>
       <input type="file" id="mediaFile" accept="image/*,video/*" multiple hidden>
-      <div style="font-size:12px;color:var(--dim);line-height:1.7;padding-top:6px">
-        数据保存在本机浏览器（localStorage）。清理浏览器数据会丢，建议偶尔导出备份。
+      <div id="storeInfo" style="font-size:12px;color:var(--dim);line-height:1.7;padding-top:6px">
+        数据存在这台电脑上，不会上传。删掉数据目录才会丢，建议偶尔导出备份。
       </div>
     </div>
   </div>
@@ -1836,6 +1836,22 @@
   }
 
   /* ---------------- boot ---------------- */
+  // 数据面板里写清楚真实路径：桌面端是 notes.json，浏览器里才是 localStorage
+  function paintStoreInfo(){
+    var el = $("#storeInfo");
+    if(!el) return;
+    if(window.avStore && window.avStore.path){
+      window.avStore.path().then(function(p){
+        if(typeof p === "string" && p){
+          el.textContent = "笔记存在 " + p + "，图片和视频在同目录的 media 文件夹。删掉数据目录才会丢，建议偶尔导出备份。";
+        }
+      }).catch(function(){});
+    }else{
+      el.textContent = "浏览器里预览时数据存在 localStorage。桌面版的笔记是 notes.json，删掉数据目录才会丢。";
+    }
+  }
+  paintStoreInfo();
+
   load().then(function(){
     try{
       var d = localStorage.getItem(DRAFT);

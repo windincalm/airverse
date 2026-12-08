@@ -1,7 +1,7 @@
 {
   "name": "airverse",
   "productName": "airverse",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A lightweight, fully local note-taking app for Windows.",
   "main": "main.js",
   "author": "windincalm",
@@ -23,7 +23,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --dir",
-    "dist:nsis": "electron-builder --win nsis"
+    "dist:portable": "electron-builder --win portable"
   },
   "devDependencies": {
     "electron": "45.3.4",
@@ -41,13 +41,13 @@
       "icon.png"
     ],
     "win": {
-      "target": "nsis",
+      "target": [
+        "portable"
+      ],
       "icon": "icon.ico"
     },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "perMachine": false
+    "portable": {
+      "artifactName": "airverse-${version}-portable.exe"
     }
   }
 }
