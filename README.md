@@ -101,14 +101,20 @@ node scripts/smoke-cdp.js 9333 D:\temp\av-data
 ## 目录结构
 
 ```
-main.js        主进程：app:// 协议、IPC 存取、媒体落盘、Markdown 导出
-preload.js     contextBridge，只向渲染进程暴露 6 个方法
-index.html     全部界面与逻辑，CSS/JS 内联，无框架、无构建步骤
-icon.ico       应用图标（Windows）
-icon.png       应用图标（预览用）
-scripts/       冒烟测试（CDP，见「Electron 版本」一节）
-docs/          README 截图
+main.js              主进程：app:// 协议、IPC 存取、媒体落盘、CSP、Markdown 导出
+preload.js           contextBridge，只向渲染进程暴露 6 个方法
+index.html           页面骨架
+assets/styles.css    全部样式
+assets/sanitize.js   HTML 清洗器（当前是直通占位实现）
+assets/vault.js      隐私空间内核封装（占位）
+assets/src/*.js      界面与逻辑的源片段，按文件名顺序拼成一个 IIFE
+assets/app.js        生成物：npm run build:app 的产物，不要手改
+scripts/             构建脚本与冒烟测试
+CONTRACTS.md         接口契约（数据格式、IPC、加密参数）
+docs/                README 截图
 ```
+
+界面代码拆成 `assets/src/` 下的五个片段，`npm run build:app` 把它们按顺序拼回一个 `<script>`。这么做不是为了"模块化"，是因为单文件 1,900 行没法多人并行改；拼接后运行语义和原来完全一致，依然没有打包器、没有运行时依赖。
 
 渲染进程的安全设置是紧的：`contextIsolation: true`、`nodeIntegration: false`、没有 Node 权限；`app://` 协议对静态文件做了目录穿越校验；所有 `http(s)` 链接交给系统浏览器打开，不在应用内导航。
 
