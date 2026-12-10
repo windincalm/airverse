@@ -28,6 +28,22 @@ try { fs.mkdirSync(MEDIA_DIR, { recursive: true }); } catch (e) {}
 
 const MAX_MEDIA_BYTES = 200 * 1024 * 1024; // 单个媒体上限 200MB
 
+// 内容安全策略：脚本只能来自应用自身，禁掉内联脚本与 object/base。
+// style 仍需要 'unsafe-inline'：界面里大量使用 style="..." 属性，
+// 这条只影响样式注入，不影响脚本执行边界。
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' app: data:",
+  "media-src 'self' app:",
+  "connect-src 'self' app:",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'"
+].join("; ");
+
 const MIME_MAP = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp',
@@ -252,7 +268,7 @@ if (!gotLock) {
     Menu.setApplicationMenu(null);
 
     // app://local/<file> → 应用目录下的静态文件
-    protocol.handle('app', (request) => {
+    protocol.handle('app', async (request) => {
       const u = new URL(request.url);
       let rel;
       try {
@@ -321,7 +337,11 @@ if (!gotLock) {
       if (target !== baseDir && target.indexOf(baseDir + path.sep) !== 0) {
         return new Response('forbidden', { status: 403 });
       }
-      return net.fetch(pathToFileURL(target).toString());
+      const res = await net.fetch(pathToFileURL(target).toString());
+      const headers = new Headers(res.headers);
+      headers.set('Content-Security-Policy', CSP);
+      headers.set('X-Content-Type-Options', 'nosniff');
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     });
 
     createWindow();

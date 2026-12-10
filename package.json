@@ -21,7 +21,10 @@
     "windows"
   ],
   "scripts": {
+    "build:app": "node scripts/build-app.js",
+    "prestart": "node scripts/build-app.js",
     "start": "electron .",
+    "predist": "node scripts/build-app.js",
     "dist": "electron-builder --dir",
     "dist:portable": "electron-builder --win portable",
     "dist:nsis": "electron-builder --win nsis"
@@ -39,7 +42,11 @@
       "index.html",
       "package.json",
       "icon.ico",
-      "icon.png"
+      "icon.png",
+      "assets/app.js",
+      "assets/styles.css",
+      "assets/sanitize.js",
+      "assets/vault.js"
     ],
     "win": {
       "target": [
