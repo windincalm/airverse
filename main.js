@@ -232,7 +232,11 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('app://')) { e.preventDefault(); shell.openExternal(url); }
+    // 只把网页交给系统浏览器；file:、ms-*: 等协议可能直接拉起本机程序
+    if (!url.startsWith('app://local/')) {
+      e.preventDefault();
+      if (/^https?:/i.test(url)) shell.openExternal(url);
+    }
   });
 
   const saveState = () => {
