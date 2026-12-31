@@ -8,8 +8,8 @@
     if(i < 0) return;
     editing = id;
     editingStyle = styleOf(notes[i]);
-    $("#editTitle").innerHTML = notes[i].titleHtml || "";
-    $("#editArea").innerHTML = notes[i].bodyHtml || "";
+    $("#editTitle").innerHTML = safeHtml(notes[i].titleHtml);
+    $("#editArea").innerHTML = safeHtml(notes[i].bodyHtml);
     autoGrowTitle();
     paintMediaStrip();
     $("#editInfo").textContent = "创建于 " + new Date(notes[i].created).toLocaleString();
@@ -208,34 +208,14 @@
 
   function closeEditor(){ lastSel = null; editing = null; editingStyle = null; $("#mask").classList.remove("on"); }
 
-  // 只保留安全标签与样式属性
-  var ALLOWED_TAGS = /^(DIV|BR|P|SPAN|B|STRONG|I|EM|U|S|STRIKE|CODE|PRE|BLOCKQUOTE|UL|OL|LI|IMG|VIDEO|SOURCE|INPUT|A|H1|H2|H3|H4|HR|FONT)$/;
-  var ALLOWED_ATTR = /^(style|src|alt|href|controls|width|height|class|data-title|type|checked|data-line|data-tag|rel|target)$/;
+  // 取编辑区内容用于保存。白名单只在 sanitize.js 维护一份
   function cleanHtml(el){
     var clone = el.cloneNode(true);
-    var walk = document.createTreeWalker(clone, NodeFilter.SHOW_ELEMENT, null);
-    var bad = [];
-    while(walk.nextNode()){
-      var n = walk.currentNode;
-      if(!ALLOWED_TAGS.test(n.tagName)){ bad.push(n); continue; }
-      if(n.tagName === "INPUT"){
-        if(n.checked) n.setAttribute("checked", ""); else n.removeAttribute("checked");
-      }
-      for(var i = n.attributes.length - 1; i >= 0; i--){
-        var a = n.attributes[i];
-        if(!ALLOWED_ATTR.test(a.name)) n.removeAttribute(a.name);
-        if(a.name === "style" && /expression|url\s*\(/i.test(a.value)) n.removeAttribute("style");
-        if(a.name === "src" || a.name === "href"){
-          var probe = String(a.value).replace(/[\u0000-\u0020]+/g, "");
-          if(/^(javascript|vbscript|file|data:text\/html)/i.test(probe)) n.removeAttribute(a.name);
-        }
-      }
-    }
-    bad.forEach(function(n){
-      while(n.firstChild) n.parentNode.insertBefore(n.firstChild, n);
-      n.parentNode.removeChild(n);
+    // 勾选状态在 property 上，序列化前同步成 attribute
+    clone.querySelectorAll("input").forEach(function(n){
+      if(n.checked) n.setAttribute("checked", ""); else n.removeAttribute("checked");
     });
-    return clone.innerHTML.replace(/(<br>\s*)+$/i, "").trim();
+    return window.sanitizeHtml(clone.innerHTML).replace(/(<br>\s*)+$/i, "").trim();
   }
 
   function autoGrowTitle(){
@@ -325,7 +305,7 @@
         notes[i].body = lines.join("\n");
         try{
           var tmp = document.createElement("div");
-          tmp.innerHTML = notes[i].bodyHtml || "";
+          tmp.innerHTML = safeHtml(notes[i].bodyHtml);
           var boxes = tmp.querySelectorAll("input[type=checkbox]");
           for(var k = 0; k < boxes.length; k++){
             if(parseInt(boxes[k].getAttribute("data-line"), 10) === ln){

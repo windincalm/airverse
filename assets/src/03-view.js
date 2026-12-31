@@ -4,17 +4,32 @@
  */
   var PALETTE = ["", "#8b93a1", "#5b8def", "#4caf7d", "#e8934a", "#e5645f", "#9a7bea"];
 
+  // 渲染入口统一走这里：清洗结果按原文缓存，搜索时逐字刷新列表也不用重复解析
+  var safeCache = new Map();
+  function safeHtml(html){
+    if(!html) return "";
+    html = String(html);
+    var hit = safeCache.get(html);
+    if(hit === undefined){
+      if(safeCache.size > 2000) safeCache.clear();
+      hit = window.sanitizeHtml(html);
+      safeCache.set(html, hit);
+    }
+    return hit;
+  }
+
+  // style 字段会拼进 style="..."，和正文一样不可信
   function styleOf(n){
-    var s = (n && n.style) || {};
+    var s = (n && n.style) || {}, v = window.sanitizeStyleValue;
     return {
-      tAlign: s.tAlign || "center",
-      tFont: s.tFont || "",
-      tColor: s.tColor || "",
-      tWeight: s.tWeight || "700",
+      tAlign: v(s.tAlign) || "center",
+      tFont: v(s.tFont),
+      tColor: v(s.tColor),
+      tWeight: v(s.tWeight) || "700",
       tItalic: !!s.tItalic,
-      bFont: s.bFont || "",
-      bColor: s.bColor || "",
-      bWeight: s.bWeight || "400",
+      bFont: v(s.bFont),
+      bColor: v(s.bColor),
+      bWeight: v(s.bWeight) || "400",
       bItalic: !!s.bItalic
     };
   }
@@ -170,15 +185,16 @@
     }else{
       var html = list.map(function(n){
         var st = styleOf(n);
-        var head = (n.titleHtml || "").trim() ? '<div class="card-title" style="' + styleAttr(st,"title") + '">' + n.titleHtml + "</div>" : "";
-        var body = (n.bodyHtml || "").trim() ? '<div class="md" style="' + styleAttr(st,"body") + '">' + n.bodyHtml + "</div>" : "";
+        var tHtml = safeHtml(n.titleHtml), bHtml = safeHtml(n.bodyHtml);
+        var head = tHtml.trim() ? '<div class="card-title" style="' + esc(styleAttr(st,"title")) + '">' + tHtml + "</div>" : "";
+        var body = bHtml.trim() ? '<div class="md" style="' + esc(styleAttr(st,"body")) + '">' + bHtml + "</div>" : "";
         if(state.q){ head = highlight(head, state.q); body = highlight(body, state.q); }
         var refs = backrefs(n);
         var tagRow = (n.tags && n.tags.length)
           ? '<div class="card-tags">' +
               n.tags.map(function(t){ return "<span>#" + esc(t) + "</span>"; }).join("") + "</div>"
           : "";
-        return '<article class="card' + (n.pinned ? " pinned" : "") + '" data-id="' + n.id + '">' +
+        return '<article class="card' + (n.pinned ? " pinned" : "") + '" data-id="' + esc(n.id) + '">' +
           head + body +
           tagRow +
           (refs.length ? '<div class="backref">↩ 被引用：' + refs.map(function(t){
@@ -305,8 +321,8 @@
     if(!title.trim() && !body.trim()){ return false; }
     notes.push({
       id:uid(),
-      titleHtml: title ? mdToHtml(title).replace(/\n/g, "<br>") : "",
-      bodyHtml: body ? mdToHtml(body) : "",
+      titleHtml: title ? safeHtml(mdToHtml(title).replace(/\n/g, "<br>")) : "",
+      bodyHtml: body ? safeHtml(mdToHtml(body)) : "",
       title: stripMd(title),
       body: stripMd(body),
       created:Date.now(), updated:Date.now(),

@@ -201,17 +201,32 @@
  */
   var PALETTE = ["", "#8b93a1", "#5b8def", "#4caf7d", "#e8934a", "#e5645f", "#9a7bea"];
 
+  // 渲染入口统一走这里：清洗结果按原文缓存，搜索时逐字刷新列表也不用重复解析
+  var safeCache = new Map();
+  function safeHtml(html){
+    if(!html) return "";
+    html = String(html);
+    var hit = safeCache.get(html);
+    if(hit === undefined){
+      if(safeCache.size > 2000) safeCache.clear();
+      hit = window.sanitizeHtml(html);
+      safeCache.set(html, hit);
+    }
+    return hit;
+  }
+
+  // style 字段会拼进 style="..."，和正文一样不可信
   function styleOf(n){
-    var s = (n && n.style) || {};
+    var s = (n && n.style) || {}, v = window.sanitizeStyleValue;
     return {
-      tAlign: s.tAlign || "center",
-      tFont: s.tFont || "",
-      tColor: s.tColor || "",
-      tWeight: s.tWeight || "700",
+      tAlign: v(s.tAlign) || "center",
+      tFont: v(s.tFont),
+      tColor: v(s.tColor),
+      tWeight: v(s.tWeight) || "700",
       tItalic: !!s.tItalic,
-      bFont: s.bFont || "",
-      bColor: s.bColor || "",
-      bWeight: s.bWeight || "400",
+      bFont: v(s.bFont),
+      bColor: v(s.bColor),
+      bWeight: v(s.bWeight) || "400",
       bItalic: !!s.bItalic
     };
   }
@@ -367,15 +382,16 @@
     }else{
       var html = list.map(function(n){
         var st = styleOf(n);
-        var head = (n.titleHtml || "").trim() ? '<div class="card-title" style="' + styleAttr(st,"title") + '">' + n.titleHtml + "</div>" : "";
-        var body = (n.bodyHtml || "").trim() ? '<div class="md" style="' + styleAttr(st,"body") + '">' + n.bodyHtml + "</div>" : "";
+        var tHtml = safeHtml(n.titleHtml), bHtml = safeHtml(n.bodyHtml);
+        var head = tHtml.trim() ? '<div class="card-title" style="' + esc(styleAttr(st,"title")) + '">' + tHtml + "</div>" : "";
+        var body = bHtml.trim() ? '<div class="md" style="' + esc(styleAttr(st,"body")) + '">' + bHtml + "</div>" : "";
         if(state.q){ head = highlight(head, state.q); body = highlight(body, state.q); }
         var refs = backrefs(n);
         var tagRow = (n.tags && n.tags.length)
           ? '<div class="card-tags">' +
               n.tags.map(function(t){ return "<span>#" + esc(t) + "</span>"; }).join("") + "</div>"
           : "";
-        return '<article class="card' + (n.pinned ? " pinned" : "") + '" data-id="' + n.id + '">' +
+        return '<article class="card' + (n.pinned ? " pinned" : "") + '" data-id="' + esc(n.id) + '">' +
           head + body +
           tagRow +
           (refs.length ? '<div class="backref">↩ 被引用：' + refs.map(function(t){
@@ -502,8 +518,8 @@
     if(!title.trim() && !body.trim()){ return false; }
     notes.push({
       id:uid(),
-      titleHtml: title ? mdToHtml(title).replace(/\n/g, "<br>") : "",
-      bodyHtml: body ? mdToHtml(body) : "",
+      titleHtml: title ? safeHtml(mdToHtml(title).replace(/\n/g, "<br>")) : "",
+      bodyHtml: body ? safeHtml(mdToHtml(body)) : "",
       title: stripMd(title),
       body: stripMd(body),
       created:Date.now(), updated:Date.now(),
@@ -576,8 +592,8 @@
     if(i < 0) return;
     editing = id;
     editingStyle = styleOf(notes[i]);
-    $("#editTitle").innerHTML = notes[i].titleHtml || "";
-    $("#editArea").innerHTML = notes[i].bodyHtml || "";
+    $("#editTitle").innerHTML = safeHtml(notes[i].titleHtml);
+    $("#editArea").innerHTML = safeHtml(notes[i].bodyHtml);
     autoGrowTitle();
     paintMediaStrip();
     $("#editInfo").textContent = "创建于 " + new Date(notes[i].created).toLocaleString();
@@ -776,34 +792,14 @@
 
   function closeEditor(){ lastSel = null; editing = null; editingStyle = null; $("#mask").classList.remove("on"); }
 
-  // 只保留安全标签与样式属性
-  var ALLOWED_TAGS = /^(DIV|BR|P|SPAN|B|STRONG|I|EM|U|S|STRIKE|CODE|PRE|BLOCKQUOTE|UL|OL|LI|IMG|VIDEO|SOURCE|INPUT|A|H1|H2|H3|H4|HR|FONT)$/;
-  var ALLOWED_ATTR = /^(style|src|alt|href|controls|width|height|class|data-title|type|checked|data-line|data-tag|rel|target)$/;
+  // 取编辑区内容用于保存。白名单只在 sanitize.js 维护一份
   function cleanHtml(el){
     var clone = el.cloneNode(true);
-    var walk = document.createTreeWalker(clone, NodeFilter.SHOW_ELEMENT, null);
-    var bad = [];
-    while(walk.nextNode()){
-      var n = walk.currentNode;
-      if(!ALLOWED_TAGS.test(n.tagName)){ bad.push(n); continue; }
-      if(n.tagName === "INPUT"){
-        if(n.checked) n.setAttribute("checked", ""); else n.removeAttribute("checked");
-      }
-      for(var i = n.attributes.length - 1; i >= 0; i--){
-        var a = n.attributes[i];
-        if(!ALLOWED_ATTR.test(a.name)) n.removeAttribute(a.name);
-        if(a.name === "style" && /expression|url\s*\(/i.test(a.value)) n.removeAttribute("style");
-        if(a.name === "src" || a.name === "href"){
-          var probe = String(a.value).replace(/[\u0000-\u0020]+/g, "");
-          if(/^(javascript|vbscript|file|data:text\/html)/i.test(probe)) n.removeAttribute(a.name);
-        }
-      }
-    }
-    bad.forEach(function(n){
-      while(n.firstChild) n.parentNode.insertBefore(n.firstChild, n);
-      n.parentNode.removeChild(n);
+    // 勾选状态在 property 上，序列化前同步成 attribute
+    clone.querySelectorAll("input").forEach(function(n){
+      if(n.checked) n.setAttribute("checked", ""); else n.removeAttribute("checked");
     });
-    return clone.innerHTML.replace(/(<br>\s*)+$/i, "").trim();
+    return window.sanitizeHtml(clone.innerHTML).replace(/(<br>\s*)+$/i, "").trim();
   }
 
   function autoGrowTitle(){
@@ -893,7 +889,7 @@
         notes[i].body = lines.join("\n");
         try{
           var tmp = document.createElement("div");
-          tmp.innerHTML = notes[i].bodyHtml || "";
+          tmp.innerHTML = safeHtml(notes[i].bodyHtml);
           var boxes = tmp.querySelectorAll("input[type=checkbox]");
           for(var k = 0; k < boxes.length; k++){
             if(parseInt(boxes[k].getAttribute("data-line"), 10) === ln){
